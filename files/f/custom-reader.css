@@ -1,0 +1,49 @@
+#article {
+  width: 800px;
+  background-color: hsl(0, 0%, 98%);
+}
+
+::selection {
+  background: hsl(50, 100%, 73%);
+}
+
+.page {
+  color: #414141;
+  font-family: "Arvo" !important;
+  text-rendering: optimizeLegibility;
+}
+
+.page > * {
+  zoom: 1;
+}
+
+p {
+  margin: 1em 0;
+  text-align: start;
+  text-indent: 0px;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: "Arvo" !important;
+}
+figcaption {
+  font-size: 75%;
+  font-family: "Arvo", sans-serif !important;
+}
+  figcaption p {
+    margin: 0px;
+  }
+
+a {
+  color: hsl(360, 100%, 50%) !important;
+  text-decoration: none !important;
+}
+a:hover {
+  border-bottom: solid 1px hsl(360, 100%, 50%);
+}
