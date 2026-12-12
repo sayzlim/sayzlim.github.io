@@ -337,10 +337,25 @@ function initArchiveTimeline() {
       const year = visible.target.getAttribute("data-archive-year-group");
       if (!year) return;
 
+      const current = nav.querySelector('[aria-current="true"]');
+      if (current?.getAttribute("data-year-link") === year) return;
+
       nav.querySelectorAll("[data-year-link]").forEach((link) => {
         const isActive = link.getAttribute("data-year-link") === year;
         if (isActive) {
           link.setAttribute("aria-current", "true");
+          // Where the row scrolls sideways, bring the new year onto it.
+          if (nav.scrollWidth > nav.clientWidth) {
+            const navBox = nav.getBoundingClientRect();
+            const linkBox = link.getBoundingClientRect();
+            nav.scrollTo({
+              left:
+                nav.scrollLeft +
+                linkBox.left -
+                navBox.left -
+                (navBox.width - linkBox.width) / 2,
+            });
+          }
         } else {
           link.removeAttribute("aria-current");
         }
