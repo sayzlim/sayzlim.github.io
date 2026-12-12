@@ -175,6 +175,7 @@ function loadInits() {
   initPostToc();
   initCodeCopy();
   initArchiveTimeline();
+  initPortrait();
 }
 
 document.addEventListener("DOMContentLoaded", loadInits);
@@ -354,4 +355,30 @@ function initArchiveTimeline() {
   groups.forEach((group) => {
     observer.observe(group);
   });
+}
+
+// A mouse reveals the photo by hovering, so its clicks are ignored; touch, pen
+// and keyboard toggle. data-touch also stops a tap's sticky :hover pinning it.
+function initPortrait() {
+  document
+    .querySelectorAll("[data-portrait] .portrait-frame")
+    .forEach((frame) => {
+      let pointerType = "";
+      frame.addEventListener("pointerdown", (event) => {
+        pointerType = event.pointerType;
+        if (pointerType !== "mouse") frame.dataset.touch = "true";
+      });
+      // A mouse arriving after a tap hands control back to hover.
+      frame.addEventListener("pointerenter", (event) => {
+        if (event.pointerType !== "mouse" || !frame.dataset.touch) return;
+        delete frame.dataset.touch;
+        frame.setAttribute("aria-pressed", "false");
+      });
+      frame.addEventListener("click", (event) => {
+        const fromKeyboard = event.detail === 0;
+        if (!fromKeyboard && pointerType === "mouse") return;
+        const showing = frame.getAttribute("aria-pressed") === "true";
+        frame.setAttribute("aria-pressed", showing ? "false" : "true");
+      });
+    });
 }
