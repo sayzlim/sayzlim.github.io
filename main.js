@@ -432,9 +432,9 @@ function initFooterScene() {
     for (const [key, value] of Object.entries(vars))
       el.style.setProperty(key, value);
   };
-  const figures = scene.querySelectorAll(".fs-dad, .fs-girl, .fs-boy");
+  const figures = scene.querySelectorAll(".fs-dad, .fs-older, .fs-younger");
   figures.forEach((el, i) => {
-    const name = ["dad", "girl", "boy"].find((n) =>
+    const name = ["dad", "older", "younger"].find((n) =>
       el.classList.contains(`fs-${n}`),
     );
     const shadow = scene.querySelector(`.fs-shadow[data-for="${name}"]`);
@@ -496,7 +496,7 @@ function initFooterScene() {
       "--d": `${rand(2.4, 4.8).toFixed(2)}s`,
       "--delay": `${(-rand(0, 4.8)).toFixed(2)}s`,
     }));
-    // Feet of the father, daughter and son on the 1536x1024 source.
+    // Feet of the father and the two boys on the 1536x1024 source.
     const feet = [50.5, 59.5, 67.5];
     spawn(dayFx, "fs-drop", 15, (i) => ({
       "--x": `${(feet[i % 3] + rand(-3, 3)).toFixed(1)}%`,
@@ -508,6 +508,33 @@ function initFooterScene() {
       "--delay": `${(-rand(0, 2)).toFixed(2)}s`,
     }));
   }
+  // The mother claps for the jumpers every few seconds, on her own clock so
+  // it never falls into step with them, and once more when a pointer sends
+  // them up for a bigger jump.
+  const isDark = () =>
+    getComputedStyle(scene.querySelector(".footer-scene-dusk")).opacity !== "0";
+  const mom = scene.querySelector(".fs-mom.fs-sprite");
+  const clap = () => {
+    if (!mom || mom.dataset.clap !== undefined || isDark()) return;
+    mom.dataset.clap = "";
+  };
+  if (mom)
+    mom.addEventListener("animationend", (e) => {
+      if (e.animationName === "fs-clap-frames") delete mom.dataset.clap;
+    });
+  let clapTimer;
+  const queueClap = () => {
+    clearTimeout(clapTimer);
+    if (!mom || !scene.dataset.inview) return;
+    clapTimer = setTimeout(
+      () => {
+        clap();
+        queueClap();
+      },
+      rand(4500, 9000),
+    );
+  };
+
   let meteor;
   if (duskFx) {
     spawn(duskFx, "fs-star", 16, () => ({
@@ -523,8 +550,6 @@ function initFooterScene() {
     duskFx.append(meteor);
   }
 
-  const isDark = () =>
-    getComputedStyle(scene.querySelector(".footer-scene-dusk")).opacity !== "0";
   let meteorTimer;
   const queueMeteor = () => {
     clearTimeout(meteorTimer);
@@ -551,8 +576,9 @@ function initFooterScene() {
   // gives the family at dusk a squeeze.
   scene.addEventListener("pointerenter", () => {
     if (!scene.dataset.anim) return;
+    setTimeout(clap, 350);
     scene
-      .querySelectorAll(".fs-dad, .fs-girl, .fs-boy, .fs-family")
+      .querySelectorAll(".fs-dad, .fs-older, .fs-younger, .fs-family")
       .forEach((el) => {
         if (el.dataset.boop !== undefined) return;
         // The shadow boops with its jumper, and both loops restart together
@@ -585,10 +611,12 @@ function initFooterScene() {
         drifts.forEach((anim) => anim.play());
         if (entry.intersectionRatio >= 0.35) scene.dataset.shown = "true";
         queueMeteor();
+        queueClap();
       } else {
         delete scene.dataset.inview;
         drifts.forEach((anim) => anim.pause());
         clearTimeout(meteorTimer);
+        clearTimeout(clapTimer);
       }
     },
     { threshold: [0, 0.35] },
@@ -601,6 +629,7 @@ function initFooterScene() {
     if (!reduce.matches) return;
     observer.disconnect();
     clearTimeout(meteorTimer);
+    clearTimeout(clapTimer);
     drifts.forEach((anim) => anim.cancel());
     scene.querySelectorAll(".fs-fx").forEach((fx) => fx.replaceChildren());
     delete scene.dataset.anim;
