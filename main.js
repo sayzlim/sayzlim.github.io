@@ -47,21 +47,39 @@ const themeManager = {
     this.persistPreference(normalizedPreference);
     this.applyTheme(normalizedPreference);
   },
+  order: ["system", "light", "dark"],
+  names: { system: "System", light: "Light", dark: "Dark" },
+  nextPreference(preference) {
+    return this.order[(this.order.indexOf(preference) + 1) % this.order.length];
+  },
+  // The icon and word follow html[data-theme-preference] in CSS; only the
+  // spoken label needs JS.
   syncControls(preference) {
-    document.querySelectorAll("[data-theme-option]").forEach((button) => {
-      const isActive = button.getAttribute("data-theme-option") === preference;
-      button.setAttribute("aria-pressed", isActive ? "true" : "false");
+    const next = this.nextPreference(preference);
+    document.querySelectorAll("[data-theme-toggle]").forEach((toggle) => {
+      toggle.setAttribute(
+        "aria-label",
+        `Theme: ${this.names[preference]}. Switch to ${this.names[next]}.`,
+      );
     });
   },
   bindControls() {
-    document.querySelectorAll("[data-theme-option]").forEach((button) => {
-      if (button.dataset.themeBound === "true") return;
+    document.querySelectorAll("[data-theme-toggle]").forEach((toggle) => {
+      if (toggle.dataset.themeBound === "true") return;
 
-      button.addEventListener("click", () => {
-        const preference = button.getAttribute("data-theme-option");
-        this.setPreference(preference);
+      toggle.addEventListener("click", () => {
+        // The page's attribute is what is on screen, even where storage
+        // is blocked and nothing persists.
+        const current = this.normalize(
+          document.documentElement.getAttribute("data-theme-preference"),
+        );
+        this.setPreference(this.nextPreference(current));
       });
-      button.dataset.themeBound = "true";
+      toggle.dataset.themeBound = "true";
+      // After first paint, so a page never animates into its saved theme.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => toggle.setAttribute("data-animate", "")),
+      );
     });
   },
   handleSystemChange() {
