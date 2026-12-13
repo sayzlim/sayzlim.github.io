@@ -176,6 +176,7 @@ function loadInits() {
   initCodeCopy();
   initArchiveTimeline();
   initPortrait();
+  initFooterScene();
 }
 
 document.addEventListener("DOMContentLoaded", loadInits);
@@ -396,4 +397,195 @@ function initPortrait() {
         frame.setAttribute("aria-pressed", showing ? "false" : "true");
       });
     });
+}
+
+// Plays the footer scene's settle once, the first time it scrolls into view.
+// Without this script the scene simply shows, since only data-armed hides it.
+function initFooterScene() {
+  const scene = document.querySelector("[data-footer-scene]");
+  if (!scene || !("IntersectionObserver" in window)) return;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  if (reduce.matches) return;
+
+  // Randomness keeps the loops from looking replayed: every figure gets its
+  // own hop length, delay and entrance, and every glint or star its own beat.
+  const rand = (min, max) => min + Math.random() * (max - min);
+  const set = (el, vars) => {
+    for (const [key, value] of Object.entries(vars))
+      el.style.setProperty(key, value);
+  };
+  const figures = scene.querySelectorAll(".fs-dad, .fs-girl, .fs-boy");
+  figures.forEach((el, i) => {
+    const name = ["dad", "girl", "boy"].find((n) =>
+      el.classList.contains(`fs-${n}`),
+    );
+    const shadow = scene.querySelector(`.fs-shadow[data-for="${name}"]`);
+    const vars = {
+      "--hop": `${rand(1.35, 1.75).toFixed(2)}s`,
+      "--hop-delay": `${(-rand(0, 2)).toFixed(2)}s`,
+      "--enter": `${(0.45 + i * 0.12 + rand(0, 0.1)).toFixed(2)}s`,
+      "--boop-delay": `${(i * 0.07 + rand(0, 0.05)).toFixed(2)}s`,
+    };
+    set(el, vars);
+    if (shadow) set(shadow, vars);
+  });
+  scene
+    .querySelectorAll(".fs-mom")
+    .forEach((el) => set(el, { "--enter": `${rand(0.3, 0.4).toFixed(2)}s` }));
+  scene
+    .querySelectorAll(".fs-splash")
+    .forEach((el) => set(el, { "--enter": "0.5s" }));
+
+  // Clouds drift left to right and wrap around, each at its own speed; the
+  // bigger ones, nearer, go faster. Distances are in cqw of the stage.
+  const drifts = [...scene.querySelectorAll(".fs-clouds")].map((el) => {
+    const x = parseFloat(el.style.getPropertyValue("--x"));
+    const w = parseFloat(el.style.getPropertyValue("--w"));
+    const speed = (0.35 + w / 40) * rand(0.85, 1.15); // % of the stage per second
+    const exit = (100 - x) / (100 + w);
+    const anim = el.animate(
+      [
+        { translate: "0 0", offset: 0 },
+        { translate: `${100 - x}cqw 0`, offset: exit },
+        { translate: `${-(x + w)}cqw 0`, offset: Math.min(exit + 0.0001, 1) },
+        { translate: "0 0", offset: 1 },
+      ],
+      {
+        duration: ((100 + w) / speed) * 1000,
+        iterations: Infinity,
+        easing: "linear",
+      },
+    );
+    anim.pause();
+    return anim;
+  });
+
+  const spawn = (host, cls, count, make) => {
+    for (let i = 0; i < count; i++) {
+      const span = document.createElement("span");
+      span.className = cls;
+      set(span, make(i));
+      host.append(span);
+    }
+  };
+  const dayFx = scene.querySelector('[data-fx="day"]');
+  const duskFx = scene.querySelector('[data-fx="dusk"]');
+  if (dayFx) {
+    spawn(dayFx, "fs-glint", 12, () => ({
+      "--x": `${rand(20, 98).toFixed(1)}%`,
+      "--y": `${rand(38, 55).toFixed(1)}%`,
+      "--s": `${rand(0.22, 0.4).toFixed(2)}%`,
+      "--d": `${rand(2.4, 4.8).toFixed(2)}s`,
+      "--delay": `${(-rand(0, 4.8)).toFixed(2)}s`,
+    }));
+    // Feet of the father, daughter and son on the 1536x1024 source.
+    const feet = [50.5, 59.5, 67.5];
+    spawn(dayFx, "fs-drop", 15, (i) => ({
+      "--x": `${(feet[i % 3] + rand(-3, 3)).toFixed(1)}%`,
+      "--y": `${rand(61, 63.5).toFixed(1)}%`,
+      "--s": `${rand(0.14, 0.28).toFixed(2)}%`,
+      "--dx": `${rand(-1.4, 1.4).toFixed(2)}rem`,
+      "--dy": `${(-rand(0.6, 1.8)).toFixed(2)}rem`,
+      "--d": `${rand(1.1, 1.9).toFixed(2)}s`,
+      "--delay": `${(-rand(0, 2)).toFixed(2)}s`,
+    }));
+  }
+  let meteor;
+  if (duskFx) {
+    spawn(duskFx, "fs-star", 16, () => ({
+      // The crop shows the sky only from about 25% of the height down.
+      "--x": `${rand(42, 98).toFixed(1)}%`,
+      "--y": `${rand(25.5, 31).toFixed(1)}%`,
+      "--s": `${rand(0.1, 0.2).toFixed(2)}%`,
+      "--d": `${rand(1.8, 4.5).toFixed(2)}s`,
+      "--delay": `${(-rand(0, 4.5)).toFixed(2)}s`,
+    }));
+    meteor = document.createElement("span");
+    meteor.className = "fs-meteor";
+    duskFx.append(meteor);
+  }
+
+  const isDark = () =>
+    getComputedStyle(scene.querySelector(".footer-scene-dusk")).opacity !== "0";
+  let meteorTimer;
+  const queueMeteor = () => {
+    clearTimeout(meteorTimer);
+    if (!meteor || !scene.dataset.inview) return;
+    meteorTimer = setTimeout(
+      () => {
+        if (isDark()) {
+          set(meteor, {
+            "--x": `${rand(45, 75).toFixed(1)}%`,
+            "--y": `${rand(25, 27.5).toFixed(1)}%`,
+            "--s": "6%",
+          });
+          meteor.removeAttribute("data-go");
+          void meteor.offsetWidth;
+          meteor.dataset.go = "";
+        }
+        queueMeteor();
+      },
+      rand(6000, 14000),
+    );
+  };
+
+  // A pointer over the scene sends the children up for a bigger jump, or
+  // gives the family at dusk a squeeze.
+  scene.addEventListener("pointerenter", () => {
+    if (!scene.dataset.anim) return;
+    scene
+      .querySelectorAll(".fs-dad, .fs-girl, .fs-boy, .fs-family")
+      .forEach((el) => {
+        if (el.dataset.boop !== undefined) return;
+        // The shadow boops with its jumper, and both loops restart together
+        // when the boop ends, so pose, jump and shadow stay in step.
+        const name = [...el.classList]
+          .find(
+            (c) => c.startsWith("fs-") && c !== "fs-layer" && c !== "fs-sprite",
+          )
+          ?.slice(3);
+        const shadow = scene.querySelector(`.fs-shadow[data-for="${name}"]`);
+        const pair = shadow ? [el, shadow] : [el];
+        pair.forEach((p) => (p.dataset.boop = ""));
+        el.addEventListener(
+          "animationend",
+          () => pair.forEach((p) => delete p.dataset.boop),
+          { once: true },
+        );
+      });
+  });
+
+  scene.dataset.anim = "true";
+  const rect = scene.getBoundingClientRect();
+  const startsBelow = rect.top >= window.innerHeight;
+  if (startsBelow) scene.dataset.armed = "true";
+  const observer = new IntersectionObserver(
+    (entries) => {
+      const entry = entries[entries.length - 1];
+      if (entry.isIntersecting) {
+        scene.dataset.inview = "true";
+        drifts.forEach((anim) => anim.play());
+        if (entry.intersectionRatio >= 0.35) scene.dataset.shown = "true";
+        queueMeteor();
+      } else {
+        delete scene.dataset.inview;
+        drifts.forEach((anim) => anim.pause());
+        clearTimeout(meteorTimer);
+      }
+    },
+    { threshold: [0, 0.35] },
+  );
+  observer.observe(scene);
+
+  // Reduce motion turned on mid-visit: settle into the static painting, as a
+  // page loaded with it would.
+  reduce.addEventListener("change", () => {
+    if (!reduce.matches) return;
+    observer.disconnect();
+    clearTimeout(meteorTimer);
+    drifts.forEach((anim) => anim.cancel());
+    scene.querySelectorAll(".fs-fx").forEach((fx) => fx.replaceChildren());
+    delete scene.dataset.anim;
+    delete scene.dataset.armed;
+  });
 }
