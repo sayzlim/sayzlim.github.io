@@ -149,31 +149,31 @@ I work from an iPad mini on the sofa while agents run on two Macs. Tap
 
         // Pointers pick by the cut-out's own pixels rather than its box, so a
         // tap lands on whatever is visibly there, nearest object first. Each
-        // tone has its own mask, since a pose can differ by night; a tone's
-        // mask is read once its image loads.
+        // tone has its own mask, since a pose can differ by night. A mask is
+        // read the first time a pointer comes near its object, and a blank one
+        // is never kept: WebKit draws an image blank while a decode() of it
+        // (the switch's) is pending, so a read then is retried later.
         const isNight = () =>
           document.documentElement.getAttribute("data-site-theme") === "dark";
         const masks = new Map(items.map((b) => [b, {}]));
-        items.forEach((b) => {
-          const read = (im) => {
-            const c = document.createElement("canvas");
-            const w = (c.width = Math.min(im.naturalWidth, 400));
-            const h = (c.height = Math.round(
-              (w * im.naturalHeight) / im.naturalWidth,
-            ));
-            const ctx = c.getContext("2d", { willReadFrequently: true });
-            ctx.drawImage(im, 0, 0, w, h);
-            masks.get(b)[im.dataset.tone] = {
-              w,
-              h,
-              d: ctx.getImageData(0, 0, w, h).data,
-            };
-          };
-          b.querySelectorAll("img").forEach((im) => {
-            if (im.complete && im.naturalWidth) read(im);
-            else im.addEventListener("load", () => read(im));
-          });
-        });
+        const maskOf = (b) => {
+          const tone = isNight() ? "night" : "day";
+          const cache = masks.get(b);
+          if (cache[tone]) return cache[tone];
+          const im = b.querySelector(`img[data-tone="${tone}"]`);
+          if (!im.complete || !im.naturalWidth) return null;
+          const c = document.createElement("canvas");
+          const w = (c.width = Math.min(im.naturalWidth, 400));
+          const h = (c.height = Math.round(
+            (w * im.naturalHeight) / im.naturalWidth,
+          ));
+          const ctx = c.getContext("2d", { willReadFrequently: true });
+          ctx.drawImage(im, 0, 0, w, h);
+          const d = ctx.getImageData(0, 0, w, h).data;
+          for (let i = 3; i < d.length; i += 4)
+            if (d[i]) return (cache[tone] = { w, h, d });
+          return null;
+        };
         const order = [...items].sort(
           (a, b) =>
             (+getComputedStyle(b).zIndex || 0) -
@@ -183,8 +183,6 @@ I work from an iPad mini on the sofa while agents run on two Macs. Tap
         const hit = (cx, cy) => {
           for (const R of [0, 10, 18])
             for (const b of order) {
-              const m = masks.get(b)[isNight() ? "night" : "day"];
-              if (!m) continue;
               const r = b.getBoundingClientRect();
               if (
                 cx < r.left - R ||
@@ -193,6 +191,8 @@ I work from an iPad mini on the sofa while agents run on two Macs. Tap
                 cy > r.bottom + R
               )
                 continue;
+              const m = maskOf(b);
+              if (!m) continue;
               const s = m.w / r.width;
               const step = Math.max(1, R / 2);
               for (let dy = -R; dy <= R; dy += step)
